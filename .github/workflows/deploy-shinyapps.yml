@@ -56,6 +56,21 @@ jobs:
             "karthik/rdrop2"  # archived from CRAN; install from GitHub
           ))
 
+          # pak installs binaries, so build-time dependencies (LinkingTo, e.g.
+          # cpp11) are skipped. rsconnect/renv require every Depends/Imports/
+          # LinkingTo package to be installed when snapshotting, so install
+          # any that are missing until the library is complete.
+          repeat {
+            ip <- installed.packages()
+            deps <- tools::package_dependencies(
+              rownames(ip), db = ip,
+              which = c("Depends", "Imports", "LinkingTo"))
+            missing <- setdiff(unique(unlist(deps)), c(rownames(ip), "R"))
+            if (length(missing) == 0) break
+            message("Installing missing dependencies: ", toString(missing))
+            pak::pkg_install(missing)
+          }
+
       # Secrets are not committed: rebuild them in the workspace so they are
       # bundled with the deployment. shinyapps.io loads .Renviron at startup.
       - name: Write secrets for deployment
