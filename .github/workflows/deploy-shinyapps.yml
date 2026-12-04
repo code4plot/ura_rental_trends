@@ -1,0 +1,108 @@
+name: Deploy to shinyapps.io
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-shinyapps
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # shinyapps.io account + app name (https://<account>.shinyapps.io/<app>/)
+      SHINYAPPS_ACCOUNT: plotproject
+      SHINYAPPS_APP_NAME: singapore_rental
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      PKG_SYSREQS: true
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - name: Cache R packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.R_LIBS_USER }}
+          key: ${{ runner.os }}-r-${{ hashFiles('.github/workflows/deploy-shinyapps.yml') }}
+          restore-keys: ${{ runner.os }}-r-
+
+      - name: Install R dependencies
+        shell: Rscript {0}
+        run: |
+          if (!requireNamespace("pak", quietly = TRUE)) {
+            install.packages("pak", repos = sprintf(
+              "https://r-lib.github.io/p/pak/stable/%s/%s/%s",
+              .Platform$pkgType, R.Version()$os, R.Version()$arch))
+          }
+          pak::pkg_install(c(
+            "rsconnect",
+            "shiny",
+            "tidyverse",
+            "plotly",
+            "clock",
+            "curl",
+            "jsonlite",
+            "httr",
+            "rdrop2"
+          ))
+
+      # Secrets are not committed: rebuild them in the workspace so they are
+      # bundled with the deployment. shinyapps.io loads .Renviron at startup.
+      - name: Write secrets for deployment
+        env:
+          DROPBOX_TOKEN_RDS_B64: ${{ secrets.DROPBOX_TOKEN_RDS_B64 }}
+          URA_ACCESSKEY: ${{ secrets.URA_ACCESSKEY }}
+        run: |
+          if [ -z "$DROPBOX_TOKEN_RDS_B64" ]; then
+            echo "::error::DROPBOX_TOKEN_RDS_B64 secret is not set"; exit 1
+          fi
+          if [ -z "$URA_ACCESSKEY" ]; then
+            echo "::error::URA_ACCESSKEY secret is not set"; exit 1
+          fi
+          echo "$DROPBOX_TOKEN_RDS_B64" | base64 --decode > droptoken.rds
+          umask 077
+          printf 'URA_ACCESSKEY=%s\n' "$URA_ACCESSKEY" > .Renviron
+
+      - name: Deploy to shinyapps.io
+        shell: Rscript {0}
+        env:
+          SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
+          SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
+        run: |
+          stopifnot(
+            nzchar(Sys.getenv("SHINYAPPS_TOKEN")),
+            nzchar(Sys.getenv("SHINYAPPS_SECRET")),
+            file.exists("droptoken.rds")
+          )
+          rsconnect::setAccountInfo(
+            name   = Sys.getenv("SHINYAPPS_ACCOUNT"),
+            token  = Sys.getenv("SHINYAPPS_TOKEN"),
+            secret = Sys.getenv("SHINYAPPS_SECRET")
+          )
+          rsconnect::deployApp(
+            appDir      = ".",
+            appFiles    = c(
+              "app.R",
+              "utils/drop_utils.R",
+              "utils/token_utils.R",
+              "utils/ura_data_utils.R",
+              "droptoken.rds",
+              "last_update.csv",
+              ".Renviron"
+            ),
+            appName     = Sys.getenv("SHINYAPPS_APP_NAME"),
+            account     = Sys.getenv("SHINYAPPS_ACCOUNT"),
+            server      = "shinyapps.io",
+            forceUpdate = TRUE,
+            launch.browser = FALSE
+          )
