@@ -56,17 +56,22 @@ jobs:
             "rdrop2"
           ))
 
-      # Optional: if the Dropbox token is stored as a repository secret
-      # (base64 of droptoken.rds) instead of being committed, restore it here.
-      - name: Restore Dropbox token from secret
+      # Secrets are not committed: rebuild them in the workspace so they are
+      # bundled with the deployment. shinyapps.io loads .Renviron at startup.
+      - name: Write secrets for deployment
         env:
           DROPBOX_TOKEN_RDS_B64: ${{ secrets.DROPBOX_TOKEN_RDS_B64 }}
+          URA_ACCESSKEY: ${{ secrets.URA_ACCESSKEY }}
         run: |
-          if [ -n "$DROPBOX_TOKEN_RDS_B64" ]; then
-            echo "$DROPBOX_TOKEN_RDS_B64" | base64 --decode > droptoken.rds
-          else
-            echo "DROPBOX_TOKEN_RDS_B64 not set; using committed droptoken.rds"
+          if [ -z "$DROPBOX_TOKEN_RDS_B64" ]; then
+            echo "::error::DROPBOX_TOKEN_RDS_B64 secret is not set"; exit 1
           fi
+          if [ -z "$URA_ACCESSKEY" ]; then
+            echo "::error::URA_ACCESSKEY secret is not set"; exit 1
+          fi
+          echo "$DROPBOX_TOKEN_RDS_B64" | base64 --decode > droptoken.rds
+          umask 077
+          printf 'URA_ACCESSKEY=%s\n' "$URA_ACCESSKEY" > .Renviron
 
       - name: Deploy to shinyapps.io
         shell: Rscript {0}
@@ -92,7 +97,8 @@ jobs:
               "utils/token_utils.R",
               "utils/ura_data_utils.R",
               "droptoken.rds",
-              "last_update.csv"
+              "last_update.csv",
+              ".Renviron"
             ),
             appName     = Sys.getenv("SHINYAPPS_APP_NAME"),
             account     = Sys.getenv("SHINYAPPS_ACCOUNT"),

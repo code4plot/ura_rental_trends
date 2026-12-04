@@ -125,7 +125,7 @@ get_ura_data <- function(q,
   
   h <- new_handle()
   handle_setheaders(h,
-                    "AccessKey" = "8da3d5f8-fa26-421a-95c5-58d2095cff84", 
+                    "AccessKey" = get_ura_accesskey(),
                     "Token" = uratoken)
   ura_data <- curl(url = paste0("https://eservice.ura.gov.sg/uraDataService/invokeUraDS/v1?service=PMI_Resi_Rental&refPeriod=",q),
                    handle = h)
