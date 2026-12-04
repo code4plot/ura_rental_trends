@@ -27,7 +27,7 @@ jobs:
 
       - name: Install remaining R packages
         run: |
-          install2.r --error --skipinstalled rsconnect plotly clock curl jsonlite httr
+          install2.r --error --skipinstalled remotes rsconnect plotly clock curl jsonlite httr
           # rdrop2 was archived from CRAN; install from GitHub
           installGithub.r karthik/rdrop2
 
