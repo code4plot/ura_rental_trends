@@ -127,9 +127,11 @@ get_ura_data <- function(q,
   handle_setheaders(h,
                     "AccessKey" = get_ura_accesskey(),
                     "Token" = uratoken)
-  ura_data <- curl(url = paste0("https://eservice.ura.gov.sg/uraDataService/invokeUraDS/v1?service=PMI_Resi_Rental&refPeriod=",q),
-                   handle = h)
-  return(readLines(ura_data))
+  con <- curl(url = paste0("https://eservice.ura.gov.sg/uraDataService/invokeUraDS/v1?service=PMI_Resi_Rental&refPeriod=",q),
+              handle = h)
+  ura_data <- readLines(con, warn = FALSE)  # response has no trailing newline
+  close(con)
+  return(ura_data)
 }
 
 process_ura_data <- function(ura_data){

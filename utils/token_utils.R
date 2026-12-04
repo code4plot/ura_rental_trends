@@ -15,6 +15,8 @@ get_ura_accesskey <- function(){
 get_token <- function(t = "tmp/token.txt",
                       dtoken){
   token_path <- paste0("ura_rental/", t)
+  # local folder for the token (e.g. tmp/) is not part of the deployed bundle
+  dir.create(dirname(t), recursive = TRUE, showWarnings = FALSE)
   if(drop_exists(token_path, dtoken = dtoken)){
     #print("token exists")
     f <- drop_list_dir(dirname(token_path), dtoken = dtoken)
@@ -28,8 +30,9 @@ get_token <- function(t = "tmp/token.txt",
     }
   h <- new_handle()
   handle_setheaders(h, "AccessKey" = get_ura_accesskey())
-  tok <- curl(url = "https://eservice.ura.gov.sg/uraDataService/insertNewToken/v1", handle = h)
-  tok <- readLines(tok)
+  con <- curl(url = "https://eservice.ura.gov.sg/uraDataService/insertNewToken/v1", handle = h)
+  tok <- readLines(con, warn = FALSE)  # response has no trailing newline
+  close(con)
   write(tok, file = t)
   drop_upload(file = t, 
               path = "ura_rental/tmp",
