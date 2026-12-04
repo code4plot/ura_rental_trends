@@ -7,8 +7,10 @@ get_token <- function(t = "tmp/token.txt",
   token_path <- paste0("ura_rental/", t)
   if(drop_exists(token_path, dtoken = dtoken)){
     #print("token exists")
-    f <- drop_dir(dirname(token_path), dtoken = dtoken)
-    if(difftime(Sys.time(), f$server_modified, unit = "days") < 1){
+    f <- drop_list_dir(dirname(token_path), dtoken = dtoken)
+    f <- f[f$name == basename(token_path), ]
+    if(nrow(f) == 1 &&
+       difftime(Sys.time(), f$server_modified[1], units = "days") < 1){
       #print("token new")
       drop_download(token_path, t, overwrite = T, dtoken = dtoken)
       return(read_json(t))

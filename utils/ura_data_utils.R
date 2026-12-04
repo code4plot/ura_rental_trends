@@ -25,8 +25,9 @@ get_rental_data <- function(ystart, yend,
   }
   ura_df <- lapply(q, function(x){
     drop_path <- sprintf("ura_rental/data/%s", x)
-    file_info <- drop_dir(drop_path, dtoken = dtoken)
+    file_info <- drop_list_dir(drop_path, dtoken = dtoken)
     file_info <- file_info %>%
+      filter(.tag == "file") %>%
       mutate(local_file = file.exists(paste0("data/", name)))
     tmp <- lapply(1:nrow(file_info),
                   function(y){
@@ -79,7 +80,7 @@ is_updated <- function(y, m, dtoken){
   
   
   #drop_path <- sprintf("ura_rental/data/%s", q)
-  #file_info <- drop_dir(drop_path, dtoken = dtoken)
+  #file_info <- drop_list_dir(drop_path, dtoken = dtoken)
   #if(nrow(file_info) == 0){
   #  return(FALSE)
   #} else {
@@ -102,7 +103,7 @@ update_ura_data <- function(y, m, dtoken){
   # update condo list
   update_condo_list(unique(ura_df$project), dtoken)
   drop_path <- sprintf("ura_rental/data/%s", q)
-  tryCatch(drop_dir(drop_path), 
+  tryCatch(drop_list_dir(drop_path, dtoken = dtoken),
            error = function(cond){
              sprintf("%s does not exist, creating one now...", drop_path)
              drop_create(drop_path, dtoken=dtoken)
