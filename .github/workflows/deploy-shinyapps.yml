@@ -53,7 +53,7 @@ jobs:
             "curl",
             "jsonlite",
             "httr",
-            "rdrop2"
+            "karthik/rdrop2"  # archived from CRAN; install from GitHub
           ))
 
       # Secrets are not committed: rebuild them in the workspace so they are
