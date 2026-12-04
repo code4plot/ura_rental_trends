@@ -18,7 +18,7 @@ source("utils/drop_utils.R")
 source("utils/ura_data_utils.R")
 source("utils/token_utils.R")
 
-dir.create("data")
+dir.create("data", showWarnings = FALSE)
 
 start_year <- 2018
 start_month <- 1
